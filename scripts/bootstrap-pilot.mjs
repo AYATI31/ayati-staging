@@ -22,15 +22,30 @@ if (clinicError) throw clinicError;
 
 async function ensureUser(email, role) {
   const list = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
+  if (list.error) throw list.error;
+
   let user = list.data.users.find((candidate) => candidate.email === email);
+  const userMetadata = { ayati_demo: true, ayati_role: role };
+
   if (!user) {
     const created = await supabase.auth.admin.createUser({
-      email, email_confirm: true, password,
-      user_metadata: { ayati_demo: true, ayati_role: role }
+      email,
+      email_confirm: true,
+      password,
+      user_metadata: userMetadata
     });
     if (created.error) throw created.error;
     user = created.data.user;
+  } else {
+    const updated = await supabase.auth.admin.updateUserById(user.id, {
+      email_confirm: true,
+      password,
+      user_metadata: userMetadata
+    });
+    if (updated.error) throw updated.error;
+    user = updated.data.user;
   }
+
   return user;
 }
 
@@ -92,5 +107,6 @@ for (const persona of personas.slice(0, 2)) {
 console.log(JSON.stringify({
   projectRef, clinic: facility.slug, references: personas.map((persona) => persona.reference),
   users: ["admin.demo@ayati.invalid", "clinic.demo@ayati.invalid", "caregiver.demo@ayati.invalid"],
-  passwordSource: "AYATI_DEMO_DEFAULT_PASSWORD"
+  passwordSource: "AYATI_DEMO_DEFAULT_PASSWORD",
+  credentialsSynchronized: true
 }, null, 2));
